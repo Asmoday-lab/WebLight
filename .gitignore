@@ -4,3 +4,4 @@ publish/
 *.exe
 weblight.log
 config_v2.ini
+/server-rust/target/
