@@ -47,7 +47,9 @@ jobs:
         cargo zigbuild --release --target armv7-unknown-linux-musleabihf
         BIN=target/armv7-unknown-linux-musleabihf/release/weblight
         file "$BIN"
-        readelf -h "$BIN" | grep -q "ELF32.*ARM"
+        readelf -h "$BIN" | grep -q "Class: *ELF32"
+        readelf -h "$BIN" | grep -q "Machine: *ARM"
+        readelf -A "$BIN" | head -20
         if readelf -l "$BIN" | grep -q "INTERP"; then
           echo "Rust binary is not static" >&2
           exit 1
