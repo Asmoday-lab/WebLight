@@ -50,6 +50,17 @@ fn env_or(key: &str, fallback: &str) -> String {
         .unwrap_or_else(|| fallback.to_string())
 }
 
+// Android 上静态 musl 无 /etc/resolv.conf，getaddrinfo(":80") 会当主机名解析并失败；
+// 与 Go 的 net.Listen 语义对齐，把 ":port" 展开成显式 IPv4 通配地址。
+fn normalize_addr(addr: &str) -> String {
+    let addr = addr.trim();
+    if addr.starts_with(':') {
+        format!("0.0.0.0{addr}")
+    } else {
+        addr.to_string()
+    }
+}
+
 impl Config {
     fn load() -> Self {
         // 旧设备的 init 环境 cwd 通常是 /，默认从可执行文件所在目录读静态页。
@@ -58,7 +69,7 @@ impl Config {
             .and_then(|p| p.parent().map(Path::to_path_buf))
             .unwrap_or_else(|| PathBuf::from("."));
         Self {
-            addr: env_or("WEBLIGHT_ADDR", ":80"),
+            addr: normalize_addr(&env_or("WEBLIGHT_ADDR", ":80")),
             static_dir: PathBuf::from(env_or(
                 "WEBLIGHT_STATIC_DIR",
                 exe_dir.to_string_lossy().as_ref(),
