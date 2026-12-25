@@ -22,6 +22,8 @@ jobs:
         cat > localoptions.h <<'EOF'
         #include <pwd.h>
         #define DROPBEAR_SVR_PASSWORD_AUTH 0
+        #define DEFAULT_PATH "/system/xbin:/system/bin:/system/sbin:/sbin:/vendor/bin:/vendor/xbin"
+        #define DEFAULT_ROOT_PATH "/system/xbin:/system/bin:/system/sbin:/sbin:/vendor/bin:/vendor/xbin"
         struct passwd *dropbear_getpwnam(const char *username);
         #define getpwnam dropbear_getpwnam
         EOF
@@ -53,6 +55,13 @@ jobs:
         start = s.index('\tsetusershell();')
         end = s.index('\tTRACE(("matching shell"))')
         open(p, 'w').write(s[:start] + s[end:])
+
+        p = 'src/svr-chansession.c'
+        s = open(p).read()
+        old = '\taddnewvar("SHELL", get_user_shell());\n'
+        assert old in s
+        add = '\taddnewvar("ANDROID_ROOT", "/system");\n\taddnewvar("ANDROID_DATA", "/data");\n'
+        open(p, 'w').write(s.replace(old, old + add, 1))
         EOF
 
         cat > /tmp/zigcc <<'EOF'
