@@ -46,6 +46,15 @@ jobs:
         }
         EOF
 
+        # No /etc/shells on the device: accept the shell configured in our passwd stub.
+        python3 - <<'EOF'
+        p = 'src/svr-auth.c'
+        s = open(p).read()
+        start = s.index('\tsetusershell();')
+        end = s.index('\tTRACE(("matching shell"))')
+        open(p, 'w').write(s[:start] + s[end:])
+        EOF
+
         cat > /tmp/zigcc <<'EOF'
         #!/bin/sh
         exec zig cc -target arm-linux-musleabihf "$@"
