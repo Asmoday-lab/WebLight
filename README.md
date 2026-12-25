@@ -91,7 +91,6 @@ http://192.168.1.11
 | `WEBLIGHT_TORCH_PATH` | `/sys/class/leds/flashlight/brightness` | 手电筒节点 |
 | `WEBLIGHT_ON_VALUE` | `100` | 开灯写入值 |
 | `WEBLIGHT_OFF_VALUE` | `0` | 关灯写入值 |
-| `WEBLIGHT_WS_PATH` | `/ws` | WebSocket 路径 |
 | `WEBLIGHT_ALLOW_ORIGIN` | 空（仅同源） | 允许的 Origin，`*` 放开 |
 
 ## 接口
