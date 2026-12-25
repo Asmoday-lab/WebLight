@@ -1,0 +1,81 @@
+name: Build Dropbear Static
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/build-dropbear.yml'
+
+jobs:
+  build-dropbear:
+    runs-on: ubuntu-latest
+    steps:
+    - uses: mlugg/setup-zig@v2
+    - name: Build Dropbear 2024.86 (ARMv7 static musl)
+      run: |
+        set -euo pipefail
+        curl -fsSL -o /tmp/dropbear.tar.gz https://codeload.github.com/mkj/dropbear/tar.gz/refs/tags/DROPBEAR_2024.86
+        tar -xzf /tmp/dropbear.tar.gz -C /tmp
+        cd /tmp/dropbear-DROPBEAR_2024.86
+
+        # Android 4.4 has no /etc/passwd; provide a single root entry pointing home at /data/ssh.
+        cat > localoptions.h <<'EOF'
+        #include <pwd.h>
+        #define DROPBEAR_SVR_PASSWORD_AUTH 0
+        struct passwd *dropbear_getpwnam(const char *username);
+        #define getpwnam dropbear_getpwnam
+        EOF
+
+        cat >> src/common-session.c <<'EOF'
+
+        struct passwd *dropbear_getpwnam(const char *username) {
+            static struct passwd pw;
+            static char name[] = "root";
+            static char passwd[] = "!!";
+            static char dir[] = "/data/ssh";
+            static char shell[] = "/system/bin/sh";
+            if (strcmp(username, "root") != 0) return NULL;
+            pw.pw_name = name;
+            pw.pw_passwd = passwd;
+            pw.pw_uid = 0;
+            pw.pw_gid = 0;
+            pw.pw_gecos = name;
+            pw.pw_dir = dir;
+            pw.pw_shell = shell;
+            return &pw;
+        }
+        EOF
+
+        cat > /tmp/zigcc <<'EOF'
+        #!/bin/sh
+        exec zig cc -target arm-linux-musleabihf "$@"
+        EOF
+        chmod +x /tmp/zigcc
+        export CC=/tmp/zigcc
+        ./configure --host=arm-linux-musleabihf --build=x86_64-linux-gnu \
+          --enable-static --disable-harden --enable-bundled-libtom \
+          --disable-zlib --disable-pam --disable-shadow --disable-syslog \
+          --disable-lastlog --disable-utmp --disable-utmpx --disable-wtmp \
+          --disable-wtmpx --disable-loginfunc --disable-pututline --disable-pututxline
+        make -j"$(nproc)" PROGRAMS="dropbear dropbearkey"
+
+        for f in dropbear dropbearkey; do
+          file "$f"
+          readelf -h "$f" | grep -q "Class: *ELF32"
+          readelf -h "$f" | grep -q "Machine: *ARM"
+          if readelf -l "$f" | grep -q "INTERP"; then
+            echo "$f is not static" >&2
+            exit 1
+          fi
+        done
+
+        mkdir -p /tmp/release
+        cp dropbear dropbearkey /tmp/release/
+        ls -l /tmp/release/
+        sha256sum /tmp/release/dropbear /tmp/release/dropbearkey > /tmp/release/SHA256SUMS
+        cat /tmp/release/SHA256SUMS
+
+    - uses: actions/upload-artifact@v7
+      with:
+        name: Dropbear-ARMv7-Static
+        path: /tmp/release/
