@@ -5,6 +5,7 @@ use axum::{
     },
     response::{IntoResponse, Response},
     routing::get,
+    serve::ListenerExt,
     Router,
 };
 use futures_util::{SinkExt, StreamExt};
@@ -339,7 +340,15 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         "WebLight (rust) 启动于 {}，WebSocket {}（手电筒节点 {}）",
         addr, ws_path, state.cfg.torch_path
     );
-    let listener = tokio::net::TcpListener::bind(&addr).await?;
+    // tokio 默认不开 TCP_NODELAY：升级响应与首帧状态是两次小包写，
+    // Nagle 叠加对端延迟 ACK 会把握手拖慢约 500ms；与 Go 的 net/http 行为对齐。
+    let listener = tokio::net::TcpListener::bind(&addr)
+        .await?
+        .tap_io(|stream| {
+            if let Err(err) = stream.set_nodelay(true) {
+                eprintln!("设置 TCP_NODELAY 失败: {err}");
+            }
+        });
     axum::serve(listener, app)
         .with_graceful_shutdown(shutdown_signal())
         .await?;
