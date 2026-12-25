@@ -7,30 +7,6 @@ on:
   workflow_dispatch:
 
 jobs:
-  build-go:
-    runs-on: ubuntu-latest
-    steps:
-    - uses: actions/checkout@v7
-    - name: Setup Go
-      uses: actions/setup-go@v7
-      with:
-        go-version: '1.27.5'
-        cache: false # 无第三方依赖、不生成 go.sum，关闭缓存以避免 restore 警告
-    - name: Build Go Server (ARMv7)
-      run: |
-        cd server
-        CGO_ENABLED=0 GOOS=linux GOARCH=arm GOARM=7 go build -trimpath -buildvcs=false -ldflags="-s -w -buildid=" -o weblight_arm main.go
-    - name: Package Go Server & Web
-      run: |
-        mkdir -p release
-        cp server/weblight_arm release/
-        cp web/index.html release/
-    - name: Upload Go Package
-      uses: actions/upload-artifact@v7
-      with:
-        name: WebLight-Server-Package
-        path: release/
-
   build-rust:
     runs-on: ubuntu-latest
     steps:
@@ -54,14 +30,14 @@ jobs:
           echo "Rust binary is not static" >&2
           exit 1
         fi
-        mkdir -p ../release-rust
-        cp "$BIN" ../release-rust/weblight_arm_rust
-        cp ../web/index.html ../release-rust/
-    - name: Upload Rust Package
+        mkdir -p ../release
+        cp "$BIN" ../release/weblight_arm
+        cp ../web/index.html ../release/
+    - name: Upload Server Package
       uses: actions/upload-artifact@v7
       with:
-        name: WebLight-Server-Rust-Package
-        path: release-rust/
+        name: WebLight-Server-Package
+        path: release/
 
   build-csharp:
     runs-on: windows-latest
@@ -83,7 +59,7 @@ jobs:
 
   release:
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: [ build-go, build-csharp ]
+    needs: [ build-rust, build-csharp ]
     runs-on: ubuntu-latest
     permissions:
       contents: write

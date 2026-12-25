@@ -1,12 +1,12 @@
 # WebLight
 
-旧安卓手机（ARMv7）跑 Go 服务端读写闪光灯 sysfs，浏览器与 Windows 托盘客户端通过 80 端口的 WebSocket 控制开关。
+旧安卓手机（ARMv7）跑 Rust 服务端读写闪光灯 sysfs，浏览器与 Windows 托盘客户端通过 80 端口的 WebSocket 控制开关。
 
 [![Build](https://github.com/Asmoday-lab/WebLight/actions/workflows/build.yml/badge.svg)](https://github.com/Asmoday-lab/WebLight/actions/workflows/build.yml)
-![Go](https://img.shields.io/badge/Go-1.27-00ADD8?logo=go&logoColor=white)
+![Rust](https://img.shields.io/badge/Rust-stable-000000?logo=rust&logoColor=white)
 ![.NET](https://img.shields.io/badge/.NET-10-512BD4?logo=dotnet&logoColor=white)
 ![Port](https://img.shields.io/badge/port-80-brightgreen)
-![Deps](https://img.shields.io/badge/third--party%20deps-0-success)
+![Deps](https://img.shields.io/badge/server-axum%20%2B%20tokio-blue)
 
 ## 工作原理
 
@@ -32,6 +32,8 @@ cp weblight_arm index.html /data/weblight/
 chmod 755 /data/weblight/weblight_arm
 /data/weblight/weblight_arm
 ```
+
+服务端是单个静态链接二进制（`armv7-unknown-linux-musleabihf`，约 1 MB），页面已内嵌进二进制，单文件即可运行；同目录存在 `index.html` 时优先读取外部文件，便于不改二进制替换页面。支持 Android 4.4 / Linux 3.4，无需 glibc 或 bionic。
 
 局域网访问 `http://手机IP/`。开机自启用 `scripts/weblight.sh`：Magisk 放 `/data/adb/service.d/`，传统 init 放 `/etc/init.d/`。
 
@@ -84,8 +86,8 @@ http://192.168.1.11
 
 | 变量 | 默认值 | 说明 |
 |---|---|---|
-| `WEBLIGHT_ADDR` | `:80` | 监听地址 |
-| `WEBLIGHT_STATIC_DIR` | 可执行文件所在目录 | 静态页目录 |
+| `WEBLIGHT_ADDR` | `:80` | 监听地址，`:` 开头自动展开为 `0.0.0.0:port` |
+| `WEBLIGHT_STATIC_DIR` | 可执行文件所在目录 | 静态页目录，`index.html` 缺失时回退到内嵌版本 |
 | `WEBLIGHT_TORCH_PATH` | `/sys/class/leds/flashlight/brightness` | 手电筒节点 |
 | `WEBLIGHT_ON_VALUE` | `100` | 开灯写入值 |
 | `WEBLIGHT_OFF_VALUE` | `0` | 关灯写入值 |
@@ -111,19 +113,23 @@ http://192.168.1.11
 
 | 路径 | 内容 |
 |---|---|
-| `server/` | Go 服务端，手写 RFC6455，零第三方依赖 |
+| `server-rust/` | Rust 服务端（axum + tokio），单二进制内嵌页面，静态 musl |
 | `web/` | 单页前端，3 条连接 + 乐观 UI |
 | `client/` | WinForms 托盘客户端，全局热键 + 3 条 `ClientWebSocket` |
 | `scripts/` | 手机开机自启脚本 |
-| `.github/` | Actions：交叉编译 ARMv7、发布 Windows 客户端 |
+| `.github/` | Actions：交叉编译 ARMv7 Rust、发布 Windows 客户端 |
 
 ## 构建
 
-Actions 在推 `main`/`master` 或手动触发时产出两个 artifact；推 `v` 开头的 tag（如 `v2026.12.12`）会把两个包打成 zip 发布到 Releases。本地：
+Actions 在推 `main`/`master` 或手动触发时产出两个 artifact（`WebLight-Server-Package`、`WebLight-Desktop-Client`）；推 `v` 开头的 tag（如 `v2026.12.12`）会把两个包打成 zip 发布到 Releases。本地：
 
 ```bash
-cd server && CGO_ENABLED=0 GOOS=linux GOARCH=arm GOARM=7 go build -o weblight_arm main.go
+rustup target add armv7-unknown-linux-musleabihf
+cargo install cargo-zigbuild --locked
+cd server-rust && cargo zigbuild --release --target armv7-unknown-linux-musleabihf
 cd client && dotnet publish -c Release -o publish
 ```
+
+服务端产物在 `server-rust/target/armv7-unknown-linux-musleabihf/release/weblight`，打包时重命名为 `weblight_arm` 并附带 `web/index.html`。静态 musl 不依赖 glibc/bionic，可直接跑在 Android 4.4（内核 3.4）上。
 
 仓库原名 `SmartLight`，旧地址自动跳转到 `Asmoday-lab/WebLight`。
