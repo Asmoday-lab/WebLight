@@ -24,6 +24,7 @@ jobs:
         #define DROPBEAR_SVR_PASSWORD_AUTH 1
         #define DEFAULT_PATH "/system/xbin:/system/bin:/system/sbin:/sbin:/vendor/bin:/vendor/xbin"
         #define DEFAULT_ROOT_PATH "/system/xbin:/system/bin:/system/sbin:/sbin:/vendor/bin:/vendor/xbin"
+        #define SFTPSERVER_PATH "/data/ssh/sftp-server -d /"
         struct passwd *dropbear_getpwnam(const char *username);
         #define getpwnam dropbear_getpwnam
         EOF
@@ -98,8 +99,53 @@ jobs:
         mkdir -p /tmp/release
         cp dropbear dropbearkey /tmp/release/
         ls -l /tmp/release/
-        sha256sum /tmp/release/dropbear /tmp/release/dropbearkey > /tmp/release/SHA256SUMS
-        cat /tmp/release/SHA256SUMS
+
+    - name: Build OpenSSH 10.6 sftp-server (ARMv7 static musl)
+      run: |
+        set -euo pipefail
+        curl -fsSL -o /tmp/openssh.tar.gz https://codeload.github.com/openssh/openssh-portable/tar.gz/refs/tags/V_10_6_P2
+        tar -xzf /tmp/openssh.tar.gz -C /tmp
+        cd /tmp/openssh-portable-V_10_6_P2
+
+        # Android 4.4 has no /etc/passwd; provide a root passwd entry for uid 0.
+        python3 - <<'EOF'
+        p = 'sftp-server-main.c'
+        s = open(p).read()
+        start = s.index('\tif ((user_pw = getpwuid(getuid())) == NULL) {')
+        end = s.index('\treturn (sftp_server_main(argc, argv, user_pw));', start)
+        add = (
+            '\tif ((user_pw = getpwuid(getuid())) == NULL) {\n'
+            '\t\tstatic struct passwd pw;\n'
+            '\t\tstatic char name[] = "root";\n'
+            '\t\tpw.pw_name = name;\n'
+            '\t\tpw.pw_passwd = "!!";\n'
+            '\t\tpw.pw_uid = 0;\n'
+            '\t\tpw.pw_gid = 0;\n'
+            '\t\tpw.pw_gecos = name;\n'
+            '\t\tpw.pw_dir = "/";\n'
+            '\t\tpw.pw_shell = "/system/bin/sh";\n'
+            '\t\tuser_pw = &pw;\n'
+            '\t}\n\n'
+        )
+        open(p, 'w').write(s[:start] + add + s[end:])
+        EOF
+
+        export CC=/tmp/zigcc
+        ./configure --host=arm-linux-musleabihf --build=x86_64-linux-gnu \
+          --without-openssl --with-zlib=no --without-stackprotect \
+          --without-hardening --without-retpoline --without-pam \
+          --without-selinux --without-kerberos5 --without-shadow \
+          --disable-pkcs11 --disable-security-key --without-libedit \
+          --without-audit --without-wtmpdb
+        make -j"$(nproc)" sftp-server
+        readelf -h sftp-server | grep -q "Class: *ELF32"
+        readelf -h sftp-server | grep -q "Machine: *ARM"
+        if readelf -l sftp-server | grep -q "INTERP"; then
+          echo "sftp-server is not static" >&2
+          exit 1
+        fi
+        cp sftp-server /tmp/release/
+        (cd /tmp/release && sha256sum dropbear dropbearkey sftp-server > SHA256SUMS && cat SHA256SUMS)
 
     - uses: actions/upload-artifact@v7
       with:
