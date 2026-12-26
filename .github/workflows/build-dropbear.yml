@@ -18,7 +18,7 @@ jobs:
         tar -xzf /tmp/dropbear.tar.gz -C /tmp
         cd /tmp/dropbear-DROPBEAR_2026.95
 
-        # Android 4.4 has no /etc/passwd; provide a single root entry pointing home at /data/ssh.
+        # Android 4.4 has no /etc/passwd; provide a single root entry whose home is /.
         cat > localoptions.h <<'EOF'
         #include <pwd.h>
         #define DROPBEAR_SVR_PASSWORD_AUTH 1
@@ -35,7 +35,7 @@ jobs:
             static struct passwd pw;
             static char name[] = "root";
             static char passwd[256];
-            static char dir[] = "/data/ssh";
+            static char dir[] = "/";
             static char shell[] = "/system/bin/sh";
             if (strcmp(username, "root") != 0) return NULL;
             FILE *fp = fopen("/data/ssh/root.passwd", "r");
