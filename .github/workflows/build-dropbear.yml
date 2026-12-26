@@ -71,6 +71,13 @@ jobs:
         assert old in s
         add = '\taddnewvar("ANDROID_ROOT", "/system");\n\taddnewvar("ANDROID_DATA", "/data");\n'
         open(p, 'w').write(s.replace(old, old + add, 1))
+
+        # Home is /, but authorized_keys stays under /data/ssh/.ssh.
+        p = 'src/svr-runopts.c'
+        s = open(p).read()
+        old = '\tsvr_opts.authorized_keys_dir = "~/.ssh";\n'
+        assert old in s
+        open(p, 'w').write(s.replace(old, '\tsvr_opts.authorized_keys_dir = "/data/ssh/.ssh";\n', 1))
         EOF
 
         cat > /tmp/zigcc <<'EOF'
