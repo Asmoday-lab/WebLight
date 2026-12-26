@@ -21,7 +21,7 @@ jobs:
         # Android 4.4 has no /etc/passwd; provide a single root entry pointing home at /data/ssh.
         cat > localoptions.h <<'EOF'
         #include <pwd.h>
-        #define DROPBEAR_SVR_PASSWORD_AUTH 0
+        #define DROPBEAR_SVR_PASSWORD_AUTH 1
         #define DEFAULT_PATH "/system/xbin:/system/bin:/system/sbin:/sbin:/vendor/bin:/vendor/xbin"
         #define DEFAULT_ROOT_PATH "/system/xbin:/system/bin:/system/sbin:/sbin:/vendor/bin:/vendor/xbin"
         struct passwd *dropbear_getpwnam(const char *username);
@@ -33,10 +33,18 @@ jobs:
         struct passwd *dropbear_getpwnam(const char *username) {
             static struct passwd pw;
             static char name[] = "root";
-            static char passwd[] = "!!";
+            static char passwd[256];
             static char dir[] = "/data/ssh";
             static char shell[] = "/system/bin/sh";
             if (strcmp(username, "root") != 0) return NULL;
+            FILE *fp = fopen("/data/ssh/root.passwd", "r");
+            if (fp) {
+                if (!fgets(passwd, sizeof(passwd), fp)) passwd[0] = '\0';
+                fclose(fp);
+                size_t n = strlen(passwd);
+                while (n > 0 && (passwd[n - 1] == '\n' || passwd[n - 1] == '\r')) passwd[--n] = '\0';
+            }
+            if (passwd[0] == '\0') strcpy(passwd, "!!");
             pw.pw_name = name;
             pw.pw_passwd = passwd;
             pw.pw_uid = 0;
