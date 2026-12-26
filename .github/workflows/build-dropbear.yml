@@ -11,12 +11,12 @@ jobs:
     runs-on: ubuntu-latest
     steps:
     - uses: mlugg/setup-zig@v2
-    - name: Build Dropbear 2024.86 (ARMv7 static musl)
+    - name: Build Dropbear 2026.95 (ARMv7 static musl)
       run: |
         set -euo pipefail
-        curl -fsSL -o /tmp/dropbear.tar.gz https://codeload.github.com/mkj/dropbear/tar.gz/refs/tags/DROPBEAR_2024.86
+        curl -fsSL -o /tmp/dropbear.tar.gz https://codeload.github.com/mkj/dropbear/tar.gz/refs/tags/DROPBEAR_2026.95
         tar -xzf /tmp/dropbear.tar.gz -C /tmp
-        cd /tmp/dropbear-DROPBEAR_2024.86
+        cd /tmp/dropbear-DROPBEAR_2026.95
 
         # Android 4.4 has no /etc/passwd; provide a single root entry pointing home at /data/ssh.
         cat > localoptions.h <<'EOF'
