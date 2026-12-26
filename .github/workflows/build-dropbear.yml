@@ -78,6 +78,14 @@ jobs:
         old = '\tsvr_opts.authorized_keys_dir = "~/.ssh";\n'
         assert old in s
         open(p, 'w').write(s.replace(old, '\tsvr_opts.authorized_keys_dir = "/data/ssh/.ssh";\n', 1))
+
+        # With home /, the permission walk would reach /data, which is group-writable on Android.
+        p = 'src/svr-authpubkey.c'
+        s = open(p).read()
+        old = '\t\tif (strcmp(path, ses.authstate.pw_dir) == 0) {\n'
+        assert old in s
+        new = '\t\tif (strcmp(path, ses.authstate.pw_dir) == 0 || strcmp(path, "/data/ssh") == 0) {\n'
+        open(p, 'w').write(s.replace(old, new, 1))
         EOF
 
         cat > /tmp/zigcc <<'EOF'
